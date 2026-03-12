@@ -1,0 +1,300 @@
+import React, { useState, useEffect } from "react";
+import { BrowserRouter as Router, Routes, Route, useNavigate, useParams, Link } from "react-router-dom";
+import { motion } from "motion/react";
+import { Search as SearchIcon, UserPlus } from "lucide-react";
+import { Athlete } from "./types";
+
+function _youtube_embed_url(url: string): string {
+  if (!url) return "";
+  url = url.trim();
+  if (url.includes("watch?v=")) {
+    return url.replace("watch?v=", "embed/");
+  }
+  if (url.includes("youtu.be/")) {
+    const video_id = url.split("youtu.be/")[1].split("?")[0].replace("/", "");
+    return `https://www.youtube.com/embed/${video_id}`;
+  }
+  return url;
+}
+
+function Signup() {
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    name: "",
+    sport: "",
+    grad_year: "",
+    video_url: "",
+    bio: "",
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const response = await fetch("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        navigate(`/athlete/${data.id}`);
+      }
+    } catch (error) {
+      console.error("Error signing up:", error);
+    }
+  };
+
+  return (
+    <div className="bg-blue-600 flex items-center justify-center min-h-screen p-6 text-slate-900">
+      <motion.form
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        onSubmit={handleSubmit}
+        className="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md"
+      >
+        <h2 className="text-3xl font-black mb-6 text-slate-900 text-center uppercase tracking-tighter">
+          Create Your Profile
+        </h2>
+        <div className="space-y-4">
+          <input
+            name="name"
+            placeholder="Full Name"
+            className="w-full p-4 bg-slate-100 text-slate-900 placeholder:text-slate-500 rounded-xl border-none focus:ring-2 focus:ring-blue-500"
+            required
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          />
+          <input
+            name="sport"
+            placeholder="Sport (e.g. Football)"
+            className="w-full p-4 bg-slate-100 text-slate-900 placeholder:text-slate-500 rounded-xl border-none focus:ring-2 focus:ring-blue-500"
+            required
+            value={formData.sport}
+            onChange={(e) => setFormData({ ...formData, sport: e.target.value })}
+          />
+          <input
+            name="grad_year"
+            placeholder="Graduation Year"
+            className="w-full p-4 bg-slate-100 text-slate-900 placeholder:text-slate-500 rounded-xl border-none focus:ring-2 focus:ring-blue-500"
+            required
+            value={formData.grad_year}
+            onChange={(e) => setFormData({ ...formData, grad_year: e.target.value })}
+          />
+          <input
+            name="video_url"
+            placeholder="YouTube Highlight Link"
+            className="w-full p-4 bg-slate-100 text-slate-900 placeholder:text-slate-500 rounded-xl border-none focus:ring-2 focus:ring-blue-500"
+            required
+            value={formData.video_url}
+            onChange={(e) => setFormData({ ...formData, video_url: e.target.value })}
+          />
+          <textarea
+            name="bio"
+            placeholder="Short Bio / Achievements"
+            className="w-full p-4 bg-slate-100 text-slate-900 placeholder:text-slate-500 rounded-xl border-none focus:ring-2 focus:ring-blue-500"
+            rows={3}
+            value={formData.bio}
+            onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+          ></textarea>
+          <button
+            type="submit"
+            className="w-full bg-blue-600 text-white font-black p-4 rounded-xl hover:bg-blue-700 transition uppercase tracking-widest shadow-lg"
+          >
+            Launch My Profile 🚀
+          </button>
+          <div className="text-center mt-4">
+            <Link to="/search" className="text-slate-500 font-semibold hover:text-blue-600 flex items-center justify-center gap-2">
+              <SearchIcon size={18} />
+              Browse Prospects
+            </Link>
+          </div>
+        </div>
+      </motion.form>
+    </div>
+  );
+}
+
+function Profile() {
+  const { id } = useParams();
+  const [athlete, setAthlete] = useState<Athlete | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchAthlete = async () => {
+      try {
+        const response = await fetch(`/api/athlete/${id}`);
+        if (response.ok) {
+          const data = await response.json();
+          setAthlete(data);
+        }
+      } catch (error) {
+        console.error("Error fetching athlete:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchAthlete();
+  }, [id]);
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  if (!athlete) return <div className="min-h-screen flex items-center justify-center">Athlete not found</div>;
+
+  const embedUrl = _youtube_embed_url(athlete.video_url);
+
+  return (
+    <div className="bg-slate-50 min-h-screen font-sans antialiased text-slate-900">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="max-w-2xl mx-auto py-10 px-4"
+      >
+        <div className="bg-white rounded-3xl p-8 shadow-xl shadow-slate-200/50 border border-slate-100 mb-6">
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-4xl font-black tracking-tight text-slate-900">
+                {athlete.name}
+              </h1>
+              <p className="text-blue-600 font-bold text-lg uppercase tracking-wider mt-1">
+                {athlete.sport} • Class of {athlete.grad_year}
+              </p>
+            </div>
+          </div>
+          <p className="mt-6 text-slate-600 leading-relaxed">{athlete.bio}</p>
+        </div>
+
+        <div className="rounded-3xl overflow-hidden shadow-2xl bg-black mb-6 aspect-video border-4 border-white">
+          <iframe
+            className="w-full h-full"
+            src={embedUrl}
+            frameBorder="0"
+            allowFullScreen
+            title="Highlight Video"
+          ></iframe>
+        </div>
+
+        <div className="bg-slate-900 rounded-3xl p-8 text-white">
+          <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400 mb-4">
+            Key Metrics
+          </h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-slate-800 p-4 rounded-2xl">
+              <p className="text-xs text-slate-400 uppercase">Status</p>
+              <p className="text-xl font-bold">Uncommitted</p>
+            </div>
+            <div className="bg-slate-800 p-4 rounded-2xl text-blue-400">
+              <p className="text-xs text-slate-400 uppercase">Verified</p>
+              <p className="text-xl font-bold">2026 Prospect</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="text-center mt-8 space-y-4">
+          <Link
+            className="block text-blue-700 font-semibold hover:underline"
+            to="/"
+          >
+            Create another profile
+          </Link>
+          <Link
+            className="block text-slate-500 font-semibold hover:text-blue-600 flex items-center justify-center gap-2"
+            to="/search"
+          >
+            <SearchIcon size={18} />
+            Search Prospects
+          </Link>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function Search() {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Partial<Athlete>[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (query.length < 2) {
+        setResults([]);
+        return;
+      }
+      setLoading(true);
+      try {
+        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        if (response.ok) {
+          const data = await response.json();
+          setResults(data);
+        }
+      } catch (error) {
+        console.error("Search error:", error);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  return (
+    <div className="bg-slate-50 min-h-screen p-6">
+      <div className="max-w-2xl mx-auto">
+        <div className="flex items-center justify-between mb-8">
+          <h1 className="text-3xl font-black tracking-tighter uppercase">Find Prospects</h1>
+          <Link to="/" className="flex items-center gap-2 text-blue-600 font-bold hover:underline">
+            <UserPlus size={20} />
+            Join
+          </Link>
+        </div>
+
+        <div className="relative mb-8">
+          <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
+          <input
+            type="text"
+            placeholder="Search by name or sport..."
+            className="w-full p-4 pl-12 bg-white rounded-2xl shadow-lg border-none focus:ring-2 focus:ring-blue-500 text-lg"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-4">
+          {loading && <p className="text-center text-slate-500">Searching...</p>}
+          {!loading && query.length >= 2 && results.length === 0 && (
+            <p className="text-center text-slate-500">No prospects found.</p>
+          )}
+          {results.map((athlete) => (
+            <motion.div
+              key={athlete.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-white p-6 rounded-2xl shadow-md border border-slate-100 hover:shadow-lg transition-shadow"
+            >
+              <Link to={`/athlete/${athlete.id}`} className="flex justify-between items-center">
+                <div>
+                  <h3 className="text-xl font-bold">{athlete.name}</h3>
+                  <p className="text-blue-600 font-semibold uppercase text-sm">
+                    {athlete.sport} • Class of {athlete.grad_year}
+                  </p>
+                </div>
+                <span className="text-slate-400 font-bold">View Profile →</span>
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/" element={<Signup />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/athlete/:id" element={<Profile />} />
+      </Routes>
+    </Router>
+  );
+}
